@@ -14,3 +14,21 @@
 .view-action.pin-indicator-active:active {
   background-color: rgba(233, 49, 71, 0.12);
 }
+
+/* ── 手机端原生界面（native chrome）────────────────────────────
+ * 1.16 起手机默认开启「原生界面」，右上角按钮改由系统原生绘制：
+ * 图标能跟着换（原生端从 svg 的 class 读图标名），但 **染不上色**。
+ * 所以在手机端再补一个走网页渲染的红色标记：笔记标题后面加「🔒 已锁定」。
+ * 只在手机（body.is-mobile）或原生界面（body.has-native-chrome）时出现，
+ * 桌面端保持原样。
+ */
+body.is-mobile .pin-indicator-pinned .inline-title::after,
+body.is-mobile .pin-indicator-pinned .view-header-title::after,
+body.has-native-chrome .pin-indicator-pinned .inline-title::after,
+body.has-native-chrome .pin-indicator-pinned .view-header-title::after {
+  content: "　🔒 已锁定";
+  color: var(--color-red, #e93147);
+  font-size: 0.85em;
+  font-weight: 600;
+  white-space: nowrap;
+}

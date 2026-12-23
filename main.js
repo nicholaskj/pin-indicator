@@ -25,6 +25,7 @@
 const { Plugin, setIcon } = require("obsidian");
 
 const CSS_CLASS = "pin-indicator-active";
+const VIEW_CLASS = "pin-indicator-pinned";
 const DATA_ATTR = "data-pin-indicator";
 const ICON_PINNED = "lock";
 const ICON_NORMAL = "more-vertical";
@@ -41,6 +42,10 @@ module.exports = class PinIndicatorPlugin extends Plugin {
 
       const pinned = !!leaf.pinned;
       btn.classList.toggle(CSS_CLASS, pinned);
+
+      // 手机端原生界面（native chrome）里右上角按钮由系统绘制，CSS 染不上色。
+      // 给 leaf 容器挂一个 class，让 styles.css 在笔记标题上补一个红色「已锁定」标记。
+      if (leaf.containerEl) leaf.containerEl.classList.toggle(VIEW_CLASS, pinned);
 
       // 换图标：锁定 → 锁；未锁定 → 原来的三个点
       // 只在状态真的变了时才重设，避免每次刷新都重建 SVG
@@ -129,6 +134,7 @@ module.exports = class PinIndicatorPlugin extends Plugin {
     }
     // 卸载时把加的东西清干净，别留残影
     this.app.workspace.iterateAllLeaves((leaf) => {
+      if (leaf && leaf.containerEl) leaf.containerEl.classList.remove(VIEW_CLASS);
       const btn = leaf && leaf.view && leaf.view.moreOptionsButtonEl;
       if (!btn) return;
       btn.classList.remove(CSS_CLASS);
