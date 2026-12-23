@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-23
+
+### Fixed
+
+- Obsidian 1.16 no longer refreshed the icon. The view's More options button is now inserted
+  into the DOM later (after `layout-change` has fired), so the plugin stamped nothing on it and
+  the lock icon never appeared. Added a `MutationObserver` that refreshes as soon as a
+  `.view-action` button shows up — fixes the missing icon after opening a note in an empty tab,
+  and on mobile.
+
 ## [1.0.0] - 2026-10-24
 
 ### Added

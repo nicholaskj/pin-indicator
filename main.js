@@ -9,9 +9,13 @@
  *   标签页有 leaf.pinned 状态。两边一配对，换图标 + 加 class 就完事。
  *
  * 关键坑（实测踩过）：
- *   pinned-change 事件是在【leaf】上触发的，不是 app.workspace 上。
- *   源码：setPinned = function(e){ this.pinned=e; this.trigger("pinned-change", e); ... }
- *   所以必须逐个 leaf 监听，只在 workspace 上监听是收不到的。
+ *   1) pinned-change 事件是在【leaf】上触发的，不是 app.workspace 上。
+ *      源码：setPinned = function(e){ this.pinned=e; this.trigger("pinned-change", e); ... }
+ *      所以必须逐个 leaf 监听，只在 workspace 上监听是收不到的。
+ *   2) Obsidian 1.16 里，视图的 ⋯ 按钮是「晚于 leaf 创建」才插进 DOM 的
+ *      （手机端尤其明显：打开空白标签页再开笔记，按钮是新建的，
+ *       而 layout-change 已经过去了）→ 之前刷新时按钮还不存在，图标永远不换。
+ *      解决：用 MutationObserver 盯着 .view-action 的出现，一出现就刷。
  *
  * 为什么不写 CSS 片段？
  *   Obsidian 只给侧边抽屉加了 .is-pinned，标签页本身没有对应的祖先 class，
@@ -74,6 +78,35 @@ module.exports = class PinIndicatorPlugin extends Plugin {
       });
     };
 
+    // 1.16 之后视图按钮是后插入 DOM 的 → 盯着它出现
+    // 只在新增节点里出现 .view-action / .view-header 时才干活，平时几乎零开销
+    this._timer = null;
+    this.scheduleRefresh = () => {
+      if (this._timer) return;
+      this._timer = setTimeout(() => {
+        this._timer = null;
+        this.refreshAll();
+      }, 120);
+    };
+
+    const obs = new MutationObserver((muts) => {
+      for (const m of muts) {
+        for (const n of m.addedNodes) {
+          if (n.nodeType !== 1) continue;
+          if (n.classList && n.classList.contains("view-action")) {
+            this.scheduleRefresh();
+            return;
+          }
+          if (n.querySelector && n.querySelector(".view-action, .view-header")) {
+            this.scheduleRefresh();
+            return;
+          }
+        }
+      }
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+    this.register(() => obs.disconnect());
+
     // 布局变化 / 切换标签页时重刷（同时把新 leaf 挂上）
     this.registerEvent(this.app.workspace.on("layout-change", () => this.refreshAll()));
     this.registerEvent(this.app.workspace.on("active-leaf-change", () => this.refreshAll()));
@@ -90,6 +123,10 @@ module.exports = class PinIndicatorPlugin extends Plugin {
   }
 
   onunload() {
+    if (this._timer) {
+      clearTimeout(this._timer);
+      this._timer = null;
+    }
     // 卸载时把加的东西清干净，别留残影
     this.app.workspace.iterateAllLeaves((leaf) => {
       const btn = leaf && leaf.view && leaf.view.moreOptionsButtonEl;
