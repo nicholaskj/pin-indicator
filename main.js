@@ -125,9 +125,41 @@ module.exports = class PinIndicatorPlugin extends Plugin {
     this.refreshAll();
     // 再兜一次，防界面还没渲染完
     setTimeout(() => this.refreshAll(), 1500);
+
+    // 手机端 1.16：锁定的标签页仍能被「关闭」命令关掉
+    // （Obsidian 自己的逻辑：workspace:close → (!isPhone && pinned) ? 解锁 : 关闭）
+    // 这里把手机端也改成「锁定时关闭 → 先解锁，不关页」
+    this.patchCloseCommand();
+  }
+
+  // 把 workspace:close 包一层：手机端 + 当前标签页处于锁定时，改成解锁
+  patchCloseCommand() {
+    const cmd = this.app && this.app.commands && this.app.commands.commands
+      && this.app.commands.commands["workspace:close"];
+    if (!cmd || typeof cmd.checkCallback !== "function" || cmd.__pinIndicatorOrig) return;
+    const orig = cmd.checkCallback;
+    const self = this;
+    cmd.__pinIndicatorOrig = orig;
+    cmd.checkCallback = function (checking) {
+      if (!checking && self.app.isMobile) {
+        const leaf = self.app.workspace.activeLeaf;
+        if (leaf && leaf.pinned) {
+          leaf.setPinned(false);
+          return true;
+        }
+      }
+      return orig.apply(this, arguments);
+    };
   }
 
   onunload() {
+    // 还原被包过的关闭命令
+    const cmd = this.app && this.app.commands && this.app.commands.commands
+      && this.app.commands.commands["workspace:close"];
+    if (cmd && cmd.__pinIndicatorOrig) {
+      cmd.checkCallback = cmd.__pinIndicatorOrig;
+      delete cmd.__pinIndicatorOrig;
+    }
     if (this._timer) {
       clearTimeout(this._timer);
       this._timer = null;
