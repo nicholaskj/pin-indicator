@@ -22,7 +22,7 @@
  *   纯 CSS 选不到「当前锁定标签页里的 ⋯」。（:has() 在手机端不保证可用，不能依赖）
  */
 
-const { Plugin, setIcon } = require("obsidian");
+const { Plugin, setIcon, Notice } = require("obsidian");
 
 const CSS_CLASS = "pin-indicator-active";
 const VIEW_CLASS = "pin-indicator-pinned";
@@ -150,8 +150,9 @@ module.exports = class PinIndicatorPlugin extends Plugin {
     const self = this;
     proto.__pinIndicatorOrigDetach = orig;
     proto.detach = function () {
+      // 手机端：锁定的标签页不给关（也不解锁）——想关就先点解锁
       if (this.pinned && self.app.isMobile) {
-        this.setPinned(false);
+        self.notifyPinned();
         return;
       }
       return orig.apply(this, arguments);
@@ -165,11 +166,12 @@ module.exports = class PinIndicatorPlugin extends Plugin {
     const sw = this.app && this.app.mobileTabSwitcher;
     if (!sw || typeof sw.closeTab !== "function" || sw.__pinIndicatorOrig) return;
     const orig = sw.closeTab;
+    const self = this;
     sw.__pinIndicatorOrig = orig;
     sw.closeTab = function (tab) {
       const leaf = tab && tab.leaf;
       if (leaf && leaf.pinned) {
-        leaf.setPinned(false);
+        self.notifyPinned();
         return;
       }
       return orig.apply(this, arguments);
@@ -188,12 +190,24 @@ module.exports = class PinIndicatorPlugin extends Plugin {
       if (!checking && self.app.isMobile) {
         const leaf = self.app.workspace.activeLeaf;
         if (leaf && leaf.pinned) {
-          leaf.setPinned(false);
-          return true;
+          self.notifyPinned();
+          return true;   // 命令仍然"可用"，但什么也不做
         }
       }
       return orig.apply(this, arguments);
     };
+  }
+
+  // 锁定状态下试图关闭时的提示（1.5 秒内只弹一次，免得刷屏）
+  notifyPinned() {
+    const now = Date.now();
+    if (now - (this._lastNotice || 0) < 1500) return;
+    this._lastNotice = now;
+    try {
+      new Notice("已锁定：先解锁再关闭");
+    } catch (e) {
+      /* Notice 不可用就算了 */
+    }
   }
 
   onunload() {
