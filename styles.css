@@ -18,7 +18,7 @@
 /* ── 手机端原生界面（native chrome）────────────────────────────
  * 1.16 起手机默认开启「原生界面」，右上角按钮改由系统原生绘制：
  * 图标能跟着换（原生端从 svg 的 class 读图标名），但 **染不上色**。
- * 所以在手机端再补一个走网页渲染的红色标记：笔记标题后面加「🔒 已锁定」。
+ * 所以在手机端补一个走网页渲染的标记：笔记标题后面加一个小锁 🔒（不带文字）。
  * 只在手机（body.is-mobile）或原生界面（body.has-native-chrome）时出现，
  * 桌面端保持原样。
  */
@@ -26,9 +26,17 @@ body.is-mobile .pin-indicator-pinned .inline-title::after,
 body.is-mobile .pin-indicator-pinned .view-header-title::after,
 body.has-native-chrome .pin-indicator-pinned .inline-title::after,
 body.has-native-chrome .pin-indicator-pinned .view-header-title::after {
-  content: "　🔒 已锁定";
+  content: " 🔒";
   color: var(--color-red, #e93147);
-  font-size: 0.85em;
-  font-weight: 600;
+  font-size: 0.7em;
+  vertical-align: 0.15em;
+  opacity: 0.9;
   white-space: nowrap;
 }
+
+/* 想要「标题整行变红」就把上面 content 规则删掉、把下面这段取消注释：
+body.is-mobile .pin-indicator-pinned .inline-title,
+body.has-native-chrome .pin-indicator-pinned .inline-title {
+  color: var(--color-red, #e93147) !important;
+}
+*/
