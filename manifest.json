@@ -1,7 +1,7 @@
 {
   "id": "pin-indicator",
   "name": "Pin Indicator",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "minAppVersion": "1.4.0",
   "description": "Show a lock icon in the note's more options button while the note is pinned.",
   "author": "JK",

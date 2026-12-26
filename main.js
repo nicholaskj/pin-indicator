@@ -66,6 +66,8 @@ module.exports = class PinIndicatorPlugin extends Plugin {
 
     // 刷所有标签页，并给新出现的 leaf 挂上监听
     this.refreshAll = () => {
+      this.patchTabSwitcher();   // 手机上「标签页切换器」的滑动关闭也要拦住
+      this.patchLeafDetach();    // 兜底：任何 close 路径对锁定标签页都拦一道
       this.app.workspace.iterateAllLeaves((leaf) => {
         this.refreshLeaf(leaf);
 
@@ -132,6 +134,48 @@ module.exports = class PinIndicatorPlugin extends Plugin {
     this.patchCloseCommand();
   }
 
+  // 兜底：手机端任何把标签页 detach 掉的路径，遇到锁定的就改成「解锁」不关闭
+  // （比如手机上的「关闭全部」命令、原生界面里的关闭）
+  patchLeafDetach() {
+    if (this._detachPatched) return;
+    let any = null;
+    this.app.workspace.iterateAllLeaves((l) => { if (!any) any = l; });
+    if (!any) return;
+    const proto = Object.getPrototypeOf(any);
+    if (!proto || typeof proto.detach !== "function" || proto.__pinIndicatorOrigDetach) {
+      this._detachPatched = true;
+      return;
+    }
+    const orig = proto.detach;
+    const self = this;
+    proto.__pinIndicatorOrigDetach = orig;
+    proto.detach = function () {
+      if (this.pinned && self.app.isMobile) {
+        this.setPinned(false);
+        return;
+      }
+      return orig.apply(this, arguments);
+    };
+    this._detachPatched = true;
+  }
+
+  // 手机端「标签页切换器」里左右滑动卡片 = 关闭（closeTab），它不看 pinned。
+  // 这里包一层：锁定的卡片滑到一半弹回、不关闭（并解锁），和桌面一致。
+  patchTabSwitcher() {
+    const sw = this.app && this.app.mobileTabSwitcher;
+    if (!sw || typeof sw.closeTab !== "function" || sw.__pinIndicatorOrig) return;
+    const orig = sw.closeTab;
+    sw.__pinIndicatorOrig = orig;
+    sw.closeTab = function (tab) {
+      const leaf = tab && tab.leaf;
+      if (leaf && leaf.pinned) {
+        leaf.setPinned(false);
+        return;
+      }
+      return orig.apply(this, arguments);
+    };
+  }
+
   // 把 workspace:close 包一层：手机端 + 当前标签页处于锁定时，改成解锁
   patchCloseCommand() {
     const cmd = this.app && this.app.commands && this.app.commands.commands
@@ -153,6 +197,23 @@ module.exports = class PinIndicatorPlugin extends Plugin {
   }
 
   onunload() {
+    // 还原被包过的 detach 守卫
+    if (this._detachPatched) {
+      let any = null;
+      this.app.workspace.iterateAllLeaves((l) => { if (!any) any = l; });
+      const proto = any && Object.getPrototypeOf(any);
+      if (proto && proto.__pinIndicatorOrigDetach) {
+        proto.detach = proto.__pinIndicatorOrigDetach;
+        delete proto.__pinIndicatorOrigDetach;
+      }
+      this._detachPatched = false;
+    }
+    // 还原被包过的切换器关闭
+    const sw = this.app && this.app.mobileTabSwitcher;
+    if (sw && sw.__pinIndicatorOrig) {
+      sw.closeTab = sw.__pinIndicatorOrig;
+      delete sw.__pinIndicatorOrig;
+    }
     // 还原被包过的关闭命令
     const cmd = this.app && this.app.commands && this.app.commands.commands
       && this.app.commands.commands["workspace:close"];
