@@ -81,6 +81,13 @@ Obsidian only applies `.is-pinned` to side drawers. There is no ancestor class o
 - No third-party dependencies — the only `require` is the host `obsidian` module.
 - No network access, no telemetry, no filesystem access.
 - No settings, no data stored.
+- **Obsidian 1.16+**: on Android/iOS phones the **native interface** is on by default, so the
+  header button is drawn natively and CSS cannot color it. The icon still switches to a lock
+  (the native layer reads the icon name from the `<svg>` class), and a small red 🔒 is added
+  after the note title as a visible marker. Turn off *Settings → Interface → Native interface*
+  to get the colored lock button back.
+- On mobile, trying to **close a pinned tab is ignored** (a short notice tells you to unpin
+  first) — it is no longer possible to close a note that shows as pinned.
 
 ---
 
@@ -112,7 +119,9 @@ This plugin reads Obsidian's own `leaf.pinned` flag and reflects it on the note'
 ## FAQ
 
 **Does it prevent the note from being closed?**
-No. It only shows the pinned state. Preventing a pinned tab from closing is Obsidian's own behavior.
+On desktop Obsidian already protects pinned tabs (no close button; Ctrl+W unpins first).
+On mobile 1.16+ this plugin adds the same protection: closing a pinned tab is ignored and a
+notice asks you to unpin first — so a note that shows as pinned can no longer be closed.
 
 **Does it work with multiple panes?**
 Yes. Each leaf is tracked separately.
